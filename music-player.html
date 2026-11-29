@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#20232B">
+<title>KARTZUKI Music Player</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 18px;background:radial-gradient(circle at top,#343944 0,#20232B 48%,#17191f 100%);color:#F5EDE4;font-family:Arial,sans-serif;display:grid;place-items:center}.player{width:min(100%,440px);padding:30px;background:#252932;border:1px solid #454b57;border-radius:22px;box-shadow:0 20px 60px #0006}.brand{color:#F0A66E;font-size:13px;letter-spacing:3px;font-weight:bold}.disc{width:118px;height:118px;margin:28px auto;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#343944 0 13%,#F0A66E 14% 16%,#20232B 17% 54%,#555c68 55% 57%,#20232B 58%);box-shadow:0 0 35px #f0a66e30}.disc span{font-size:30px;color:#FFD2A8}.player h1{text-align:center;font-size:25px;margin:0 0 8px}.hint{text-align:center;color:#B9B9C1;font-size:14px;line-height:1.6;margin:0 0 24px}.file-label{display:block;text-align:center;padding:14px;border-radius:12px;background:#F0A66E;color:#20232B;font-weight:bold;cursor:pointer}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.track{margin:18px 0 12px;text-align:center;overflow-wrap:anywhere;font-size:14px}.status{text-align:center;color:#B9B9C1;font-size:12px;min-height:18px}.controls{display:flex;justify-content:center;gap:12px;margin:22px 0}.controls button{width:58px;height:52px;border:1px solid #626977;border-radius:14px;background:#343944;color:#F5EDE4;font-size:21px;cursor:pointer}.controls button.primary{background:#F0A66E;color:#20232B;border:0}.controls button:disabled{opacity:.4;cursor:not-allowed}.volume{display:flex;align-items:center;gap:12px;color:#B9B9C1;font-size:13px}.volume input{width:100%;accent-color:#F0A66E}.foot{text-align:center;margin-top:24px;color:#9298a3;font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<main class="player">
+<div class="brand">KARTZUKI / SOUNDTRACK</div>
+<div class="disc"><span>♫</span></div>
+<h1>Your shopping soundtrack</h1>
+<p class="hint">Choose a song, press play, then return to shopping. Keep this player tab open and your music will continue while you browse other pages.</p>
+<label class="file-label" for="musicFile">＋ Choose music</label>
+<input id="musicFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac">
+<div class="track" id="trackName">No song selected</div>
+<div class="status" id="status">Ready when you are</div>
+<div class="controls">
+<button id="playButton" class="primary" disabled aria-label="Play">▶</button>
+<button id="pauseButton" disabled aria-label="Pause">Ⅱ</button>
+<button id="stopButton" disabled aria-label="Stop">■</button>
+</div>
+<label class="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+<audio id="audio" loop></audio>
+<p class="foot">Music continues while this player remains open. Use Pause or Stop whenever you want to end playback.</p>
+</main>
+<script>
+const audio=document.getElementById('audio');
+const file=document.getElementById('musicFile');
+const play=document.getElementById('playButton');
+const pause=document.getElementById('pauseButton');
+const stop=document.getElementById('stopButton');
+const status=document.getElementById('status');
+let currentUrl='';
+audio.preload='auto';audio.volume=.7;
+function ready(){play.disabled=false;pause.disabled=false;stop.disabled=false;}
+async function start(){try{await audio.play();status.textContent='Now playing';}catch(error){status.textContent='Playback was blocked. Tap Play to start.';}}
+file.addEventListener('change',()=>{const song=file.files&&file.files[0];if(!song)return;if(currentUrl)URL.revokeObjectURL(currentUrl);audio.pause();currentUrl=URL.createObjectURL(song);audio.src=currentUrl;audio.load();document.getElementById('trackName').textContent=song.name;status.textContent='Loading song…';ready();audio.addEventListener('canplay',function loaded(){audio.removeEventListener('canplay',loaded);status.textContent='Ready to play';start();},{once:true});});
+play.addEventListener('click',start);
+pause.addEventListener('click',()=>{audio.pause();status.textContent='Paused';});
+stop.addEventListener('click',()=>{audio.pause();audio.currentTime=0;status.textContent='Stopped';});
+document.getElementById('volume').addEventListener('input',e=>audio.volume=Number(e.target.value));
+audio.addEventListener('error',()=>status.textContent='Could not play this file. Try MP3, M4A or WAV.');
+</script>
+</body>
+</html>

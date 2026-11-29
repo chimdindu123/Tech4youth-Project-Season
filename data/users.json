@@ -7,14 +7,5 @@
     "passwordHash": "74b36990f85fcab6d5c2ad7f7920df12dfcf39839c75bc13c63798931a10c0f7c20ff169c283de49c1013dd99c3dff9a5b4213d4826552281a78f6ccf405d15e",
     "role": "admin",
     "createdAt": "2026-11-29T08:47:08.817Z"
-  },
-  {
-    "id": "3d3eb7b9-77c8-4568-8ab6-ef5c2c4bcc3b",
-    "name": "Chimdindu",
-    "username": "Chimdi",
-    "email": "chimdinduakpom3@gmail.com",
-    "salt": "2611173d026ca25e3e00b202bc40c7ee",
-    "passwordHash": "60162958c1afe0fd3449d4586e54ad904858545a4a9eec0c7c2cffd51a0697cd68ba1f09296e704f779a9d48383498ab799b9342acab2dbd5527d8c2ab6c7f19",
-    "createdAt": "2026-11-29T08:57:33.795Z"
   }
 ]
