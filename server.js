@@ -220,25 +220,65 @@ function serveStatic(req, res, pathname) {
     });
 }
 
-// Local demo admin account. Change these environment variables before deployment.
-function ensureAdmin() {
-  const users=readUsers(), email=(process.env.KARTZUKI_ADMIN_EMAIL||"admin@kartzuki.local").toLowerCase();
-  if (!users.some(u=>u.email===email)) {
-    const salt=crypto.randomBytes(16).toString("hex");
-    crypto.scrypt(process.env.KARTZUKI_ADMIN_PASSWORD||"KartzukiAdmin2026!",salt,64,(err,key)=>{
-      if(err) return; const latest=readUsers(); if(latest.some(u=>u.email===email)) return;
-      latest.push({id:crypto.randomUUID(),name:"KARTZUKI Admin",email,salt,passwordHash:key.toString("hex"),role:"admin",createdAt:new Date().toISOString()}); saveUsers(latest);
-      console.log("Demo admin ready:",email,"(set KARTZUKI_ADMIN_PASSWORD to change the password)");
+// Admin account setup.
+// If KARTZUKI_ADMIN_PASSWORD is set in Render, synchronize the existing
+// admin account with that password without deleting any customer accounts.
+async function ensureAdmin() {
+    const email = (process.env.KARTZUKI_ADMIN_EMAIL || "admin@kartzuki.local").trim().toLowerCase();
+    const password = process.env.KARTZUKI_ADMIN_PASSWORD || "KartzukiAdmin2026!";
+    const users = readUsers();
+    const existing = users.find(user => String(user.email || "").toLowerCase() === email);
+
+    if (existing) {
+        if (process.env.KARTZUKI_ADMIN_PASSWORD) {
+            const passwordData = await hashPassword(password);
+            existing.salt = passwordData.salt;
+            existing.passwordHash = passwordData.hash;
+            existing.role = "admin";
+            saveUsers(users);
+            console.log("Admin password synchronized from environment settings:", email);
+        }
+        return;
+    }
+
+    const passwordData = await hashPassword(password);
+    const latestUsers = readUsers();
+    const existingAgain = latestUsers.find(user => String(user.email || "").toLowerCase() === email);
+
+    if (existingAgain) {
+        if (process.env.KARTZUKI_ADMIN_PASSWORD) {
+            existingAgain.salt = passwordData.salt;
+            existingAgain.passwordHash = passwordData.hash;
+            existingAgain.role = "admin";
+            saveUsers(latestUsers);
+        }
+        return;
+    }
+
+    latestUsers.push({
+        id: crypto.randomUUID(),
+        name: "KARTZUKI Admin",
+        email,
+        salt: passwordData.salt,
+        passwordHash: passwordData.hash,
+        role: "admin",
+        createdAt: new Date().toISOString()
     });
-  }
+    saveUsers(latestUsers);
+    console.log("Admin account ready:", email);
 }
-ensureAdmin();
+
+const adminReady = ensureAdmin().catch(error => {
+    console.error("Admin account setup failed:", error);
+    throw error;
+});
 
 const server = http.createServer(async (req, res) => {
     const requestUrl = new URL(req.url, `http://${req.headers.host || "localhost"}`);
     const pathname = decodeURIComponent(requestUrl.pathname);
 
     try {
+        await adminReady;
         if (req.method === "POST" && pathname === "/api/auth/register") {
             const { name, username, email, password } = await readRequestBody(req);
             const cleanName = String(name || "").trim();
