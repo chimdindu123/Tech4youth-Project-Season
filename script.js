@@ -200,6 +200,7 @@ document.addEventListener("DOMContentLoaded", function () {
             event.preventDefault();
 
             const name = document.getElementById("signupName").value.trim();
+            const username = document.getElementById("signupUsername").value.trim();
             const email = document.getElementById("signupEmail").value.trim();
             const password = document.getElementById("signupPassword").value;
             const confirmPassword = document.getElementById("confirmPassword").value;
@@ -259,13 +260,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     body: JSON.stringify({
                         name: name,
+                        username: username,
                         email: email,
                         password: password
                     })
 
                 });
 
-                const result = await response.json();
+                const result = await response.json().catch(function () { return {}; });
 
                 if (!response.ok) {
                     throw new Error(result.message || "Registration failed.");
@@ -350,25 +352,45 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     body: JSON.stringify({
                         email: email,
-                        password: password
+                        password: password,
+                        rememberMe: document.getElementById("rememberMe")?.checked || false
                     })
 
                 });
 
-                const result = await response.json();
+                const result = await response.json().catch(function () { return {}; });
 
                 if (!response.ok) {
                     throw new Error(result.message || "Invalid login details.");
                 }
 
+                // Save the customer's name for the profile greeting on the store page.
+                // The backend should return it as user.name or user.username.
+                const customer = result.user || result.customer || {};
+                const customerName =
+                    customer.name ||
+                    customer.username ||
+                    result.name ||
+                    result.username ||
+                    email.split("@")[0];
+
+                localStorage.setItem("kartzukiUser", JSON.stringify({
+                    name: customerName,
+                    username: customer.username || customerName,
+                    email: customer.email || email,
+                    role: customer.role || "customer"
+                }));
+
                 showFeedback(
                     feedback,
-                    "Welcome back! Redirecting...",
+                    "Welcome back! You have signed in successfully.",
                     "success"
                 );
 
-                // Connect this to your future store dashboard.
-                // Example: window.location.href = "store.html";
+                // Take the customer to the main store after a successful login.
+                setTimeout(function () {
+                    window.location.href = customer.role === "admin" ? "admin.html" : "shop.html";
+                }, 900);
 
             } catch (error) {
 
@@ -444,7 +466,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 });
 
-                const result = await response.json();
+                const result = await response.json().catch(function () { return {}; });
 
                 if (!response.ok) {
                     throw new Error(result.message || "Unable to process request.");
@@ -531,7 +553,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
                 );
 
-                const result = await response.json();
+                const result = await response.json().catch(function () { return {}; });
 
                 if (
                     !response.ok ||
@@ -567,9 +589,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     }
 
-});
 
-// =====================================
+    // =====================================
     // KARTZUKI PAGE TRANSITIONS
     // =====================================
 
@@ -598,6 +619,18 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("a[href]").forEach(function (link) {
 
         link.addEventListener("click", function (event) {
+
+            // Preserve normal browser behaviour for new-tab and modified clicks.
+            if (
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+            ) {
+                return;
+            }
 
             const href = link.getAttribute("href");
 
@@ -654,3 +687,5 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
     });
+
+});

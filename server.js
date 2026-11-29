@@ -1,0 +1,364 @@
+// =============================================
+// KARTZUKI - LOCAL DEVELOPMENT SERVER
+// Uses only built-in Node.js modules.
+// =============================================
+
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+const PORT = process.env.PORT || 3000;
+const ROOT = __dirname;
+const DATA_FOLDER = path.join(ROOT, "data");
+const USERS_FILE = path.join(DATA_FOLDER, "users.json");
+const PRODUCTS_FILE = path.join(DATA_FOLDER, "products.json");
+const CATEGORIES_FILE = path.join(DATA_FOLDER, "categories.json");
+const ORDERS_FILE = path.join(DATA_FOLDER, "orders.json");
+
+// Sessions are kept in memory while the server is running.
+const sessions = new Map();
+
+if (!fs.existsSync(DATA_FOLDER)) {
+    fs.mkdirSync(DATA_FOLDER, { recursive: true });
+}
+
+if (!fs.existsSync(USERS_FILE)) fs.writeFileSync(USERS_FILE, "[]", "utf8");
+if (!fs.existsSync(CATEGORIES_FILE)) fs.writeFileSync(CATEGORIES_FILE, JSON.stringify(["Men","Women","Kids","Electronics","Home","Style","Lifestyle"], null, 2));
+if (!fs.existsSync(ORDERS_FILE)) fs.writeFileSync(ORDERS_FILE, "[]", "utf8");
+if (!fs.existsSync(PRODUCTS_FILE)) {
+    const seed = [
+      [1,"Wireless Headphones","Electronics",38500,8,"POPULAR","https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=700&auto=format&fit=crop&q=80"],
+      [2,"Minimal Wristwatch","Style",42000,5,"FEATURED","https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700&auto=format&fit=crop&q=80"],
+      [3,"Modern Desk Lamp","Home",27500,7,"HOME PICK","https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=700&auto=format&fit=crop&q=80"],
+      [4,"Everyday Backpack","Lifestyle",31500,12,"NEW","https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=700&auto=format&fit=crop&q=80"],
+      [5,"Smart Fitness Watch","Electronics",56000,4,"TRENDING","https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700&auto=format&fit=crop&q=80"],
+      [6,"Classic Sunglasses","Women",18500,9,"STYLE","https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=700&auto=format&fit=crop&q=80"],
+      [7,"Ceramic Coffee Set","Home",22000,9,"POPULAR","https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=700&auto=format&fit=crop&q=80"],
+      [8,"Portable Speaker","Electronics",29500,6,"NEW","https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=700&auto=format&fit=crop&q=80"],
+      [9,"Men's Casual Sneakers","Men",47500,10,"BEST SELLER","https://images.unsplash.com/photo-1549298916-b41d501d3772?w=700&auto=format&fit=crop&q=80"],
+      [10,"Women's Everyday Bag","Women",39500,7,"NEW","https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=700&auto=format&fit=crop&q=80"],
+      [11,"Kids' Colourful Trainers","Kids",24000,8,"KIDS PICK","https://images.unsplash.com/photo-1514989940723-e8e51635b782?w=700&auto=format&fit=crop&q=80"],
+      [12,"Wireless Earbuds","Electronics",26500,15,"POPULAR","https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=700&auto=format&fit=crop&q=80"],
+      [13,"Men's Everyday Hoodie","Men",28500,11,"COMFORT","https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=700&auto=format&fit=crop&q=80"],
+      [14,"Women's Classic Trainers","Women",44500,5,"TRENDING","https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=700&auto=format&fit=crop&q=80"],
+      [15,"Kids' School Backpack","Kids",19500,13,"SCHOOL ESSENTIAL","https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=700&auto=format&fit=crop&q=80"],
+      [16,"Soft Living Cushion","Lifestyle",12500,14,"HOME STYLE","https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?w=700&auto=format&fit=crop&q=80"]
+    ].map(x=>({id:x[0],name:x[1],category:x[2],price:x[3],stock:x[4],tag:x[5],image:x[6]}));
+    fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(seed, null, 2), "utf8");
+}
+
+function readUsers() {
+    try {
+        return JSON.parse(fs.readFileSync(USERS_FILE, "utf8"));
+    } catch (error) {
+        console.error("Could not read users.json:", error);
+        return [];
+    }
+}
+
+function saveUsers(users) { fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), "utf8"); }
+function readData(file, fallback=[]) { try { return JSON.parse(fs.readFileSync(file,"utf8")); } catch { return fallback; } }
+function writeData(file, data) { fs.writeFileSync(file, JSON.stringify(data,null,2),"utf8"); }
+function requireUser(req) { const s=getSession(req); return s ? readUsers().find(u=>u.id===s.userId) : null; }
+function requireAdmin(req) { const u=requireUser(req); return u && u.role==="admin" ? u : null; }
+
+function sendJson(res, statusCode, data, extraHeaders = {}) {
+    res.writeHead(statusCode, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        ...extraHeaders
+    });
+    res.end(JSON.stringify(data));
+}
+
+function readRequestBody(req) {
+    return new Promise((resolve, reject) => {
+        let body = "";
+
+        req.on("data", chunk => {
+            body += chunk;
+            if (body.length > 1_000_000) {
+                reject(new Error("Request body is too large."));
+                req.destroy();
+            }
+        });
+
+        req.on("end", () => {
+            try {
+                resolve(body ? JSON.parse(body) : {});
+            } catch (error) {
+                reject(new Error("Invalid request data."));
+            }
+        });
+
+        req.on("error", reject);
+    });
+}
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
+    return new Promise((resolve, reject) => {
+        crypto.scrypt(password, salt, 64, (error, derivedKey) => {
+            if (error) return reject(error);
+            resolve({ salt, hash: derivedKey.toString("hex") });
+        });
+    });
+}
+
+function verifyPassword(password, user) {
+    return new Promise((resolve, reject) => {
+        crypto.scrypt(password, user.salt, 64, (error, derivedKey) => {
+            if (error) return reject(error);
+            const savedHash = Buffer.from(user.passwordHash, "hex");
+            resolve(savedHash.length === derivedKey.length && crypto.timingSafeEqual(savedHash, derivedKey));
+        });
+    });
+}
+
+function getCookies(req) {
+    const cookieHeader = req.headers.cookie || "";
+    return Object.fromEntries(cookieHeader.split(";").map(part => {
+        const index = part.indexOf("=");
+        if (index === -1) return ["", ""];
+        return [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())];
+    }).filter(([key]) => key));
+}
+
+function getSession(req) {
+    const cookies = getCookies(req);
+    const sessionId = cookies.kartzuki_session;
+    if (!sessionId) return null;
+
+    const session = sessions.get(sessionId);
+    if (!session) return null;
+
+    if (session.expiresAt < Date.now()) {
+        sessions.delete(sessionId);
+        return null;
+    }
+
+    return { id: sessionId, ...session };
+}
+
+function createSession(res, user, rememberMe) {
+    const sessionId = crypto.randomBytes(32).toString("hex");
+    const maxAge = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 12 * 60 * 60 * 1000;
+
+    sessions.set(sessionId, {
+        userId: user.id,
+        name: user.name,
+        username: user.username || user.name,
+        email: user.email,
+        role: user.role || "customer",
+        expiresAt: Date.now() + maxAge
+    });
+
+    const cookieParts = [
+        `kartzuki_session=${encodeURIComponent(sessionId)}`,
+        "HttpOnly",
+        "SameSite=Lax",
+        "Path=/",
+        `Max-Age=${Math.floor(maxAge / 1000)}`
+    ];
+
+    // In production, serve the site over HTTPS and add the Secure cookie flag.
+    res.setHeader("Set-Cookie", cookieParts.join("; "));
+}
+
+function clearSession(req, res) {
+    const cookies = getCookies(req);
+    if (cookies.kartzuki_session) sessions.delete(cookies.kartzuki_session);
+    res.setHeader("Set-Cookie", "kartzuki_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+}
+
+function safeUser(user) {
+    return { id: user.id, name: user.name, username: user.username || user.name, email: user.email, role: user.role || "customer" };
+}
+
+const mimeTypes = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".svg": "image/svg+xml",
+    ".ico": "image/x-icon",
+    ".mp3": "audio/mpeg"
+};
+
+function serveStatic(req, res, pathname) {
+    let requestedPath = pathname === "/" ? "/index.html" : pathname;
+    let filePath = path.resolve(ROOT, "." + requestedPath);
+
+    if (!filePath.startsWith(ROOT + path.sep) && filePath !== ROOT) {
+        res.writeHead(403);
+        return res.end("Forbidden");
+    }
+
+    // Store, order history and admin pages require a server session.
+    if (["/shop.html","/orders.html","/admin.html"].includes(requestedPath) && !getSession(req)) {
+        res.writeHead(302, { Location: "/signin.html" });
+        return res.end();
+    }
+    if (requestedPath === "/admin.html" && !(getSession(req) && getSession(req).role === "admin")) {
+        res.writeHead(302, { Location: "/signin.html" }); return res.end();
+    }
+
+    fs.readFile(filePath, (error, content) => {
+        if (error) {
+            res.writeHead(error.code === "ENOENT" ? 404 : 500, { "Content-Type": "text/plain; charset=utf-8" });
+            return res.end(error.code === "ENOENT" ? "Page not found" : "Unable to open file");
+        }
+
+        res.writeHead(200, {
+            "Content-Type": mimeTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream",
+            "X-Content-Type-Options": "nosniff"
+        });
+        res.end(content);
+    });
+}
+
+// Local demo admin account. Change these environment variables before deployment.
+function ensureAdmin() {
+  const users=readUsers(), email=(process.env.KARTZUKI_ADMIN_EMAIL||"admin@kartzuki.local").toLowerCase();
+  if (!users.some(u=>u.email===email)) {
+    const salt=crypto.randomBytes(16).toString("hex");
+    crypto.scrypt(process.env.KARTZUKI_ADMIN_PASSWORD||"KartzukiAdmin2026!",salt,64,(err,key)=>{
+      if(err) return; const latest=readUsers(); if(latest.some(u=>u.email===email)) return;
+      latest.push({id:crypto.randomUUID(),name:"KARTZUKI Admin",email,salt,passwordHash:key.toString("hex"),role:"admin",createdAt:new Date().toISOString()}); saveUsers(latest);
+      console.log("Demo admin ready:",email,"(set KARTZUKI_ADMIN_PASSWORD to change the password)");
+    });
+  }
+}
+ensureAdmin();
+
+const server = http.createServer(async (req, res) => {
+    const requestUrl = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    const pathname = decodeURIComponent(requestUrl.pathname);
+
+    try {
+        if (req.method === "POST" && pathname === "/api/auth/register") {
+            const { name, username, email, password } = await readRequestBody(req);
+            const cleanName = String(name || "").trim();
+            const cleanUsername = String(username || "").trim();
+            const cleanEmail = String(email || "").trim().toLowerCase();
+            const cleanPassword = String(password || "");
+
+            if (cleanName.length < 2) return sendJson(res, 400, { message: "Please enter your full name." });
+            if (!/^[A-Za-z0-9_]{2,20}$/.test(cleanUsername)) return sendJson(res, 400, { message: "Username must be 2–20 letters, numbers or underscores." });
+            if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) return sendJson(res, 400, { message: "Please enter a valid email address." });
+            if (cleanPassword.length < 8) return sendJson(res, 400, { message: "Password must contain at least 8 characters." });
+
+            const users = readUsers();
+            if (users.some(user => user.email === cleanEmail)) return sendJson(res, 409, { message: "An account with this email already exists. Please sign in." });
+            if (users.some(user => (user.username || "").toLowerCase() === cleanUsername.toLowerCase())) return sendJson(res, 409, { message: "That username is already taken. Please choose another." });
+
+            const passwordData = await hashPassword(cleanPassword);
+            const user = {
+                id: crypto.randomUUID(),
+                name: cleanName,
+                username: cleanUsername,
+                email: cleanEmail,
+                salt: passwordData.salt,
+                passwordHash: passwordData.hash,
+                createdAt: new Date().toISOString()
+            };
+
+            users.push(user);
+            saveUsers(users);
+            return sendJson(res, 201, { message: "Account created successfully. You can now sign in." });
+        }
+
+        if (req.method === "POST" && pathname === "/api/auth/login") {
+            const { email, password, rememberMe } = await readRequestBody(req);
+            const identifier = String(email || "").trim().toLowerCase();
+            const cleanPassword = String(password || "");
+            const user = readUsers().find(item => item.email === identifier || (item.username || "").toLowerCase() === identifier);
+
+            if (!user || !(await verifyPassword(cleanPassword, user))) {
+                return sendJson(res, 401, { message: "Incorrect email or password." });
+            }
+
+            createSession(res, user, Boolean(rememberMe));
+            return sendJson(res, 200, {
+                message: "Signed in successfully.",
+                user: safeUser(user)
+            });
+        }
+
+        if (req.method === "GET" && pathname === "/api/auth/me") {
+            const session = getSession(req);
+            if (!session) return sendJson(res, 401, { message: "You are not signed in." });
+            return sendJson(res, 200, { user: { id: session.userId, name: session.name, username: session.username, email: session.email, role: session.role } });
+        }
+
+        if (req.method === "POST" && pathname === "/api/auth/logout") {
+            clearSession(req, res);
+            return sendJson(res, 200, { message: "Signed out." });
+        }
+
+        if (req.method === "POST" && pathname === "/api/auth/forgot-password") {
+            // Password reset emails are not configured in this local starter server.
+            return sendJson(res, 501, { message: "Password recovery is not configured yet." });
+        }
+
+        // Public product and category data
+        if (req.method === "GET" && pathname === "/api/products") return sendJson(res,200,{products:readData(PRODUCTS_FILE)});
+        if (req.method === "GET" && pathname === "/api/categories") return sendJson(res,200,{categories:readData(CATEGORIES_FILE)});
+
+        if (req.method === "POST" && pathname === "/api/orders") {
+            const user=requireUser(req); if(!user) return sendJson(res,401,{message:"Please sign in before placing an order."});
+            const body=await readRequestBody(req), items=Array.isArray(body.items)?body.items:[];
+            if(!items.length) return sendJson(res,400,{message:"Your cart is empty."});
+            const products=readData(PRODUCTS_FILE), orderItems=[];
+            for(const item of items){const product=products.find(p=>p.id===Number(item.id));const qty=Math.max(1,Math.floor(Number(item.quantity)||1));if(!product||product.stock<qty)return sendJson(res,400,{message:"One or more products are unavailable or have insufficient stock."});orderItems.push({productId:product.id,name:product.name,price:product.price,quantity:qty,image:product.image});}
+            const total=orderItems.reduce((sum,item)=>sum+item.price*item.quantity,0);
+            const order={id:"KZ-"+Date.now().toString().slice(-8),userId:user.id,customerName:user.username||user.name,email:user.email,phone:String(body.phone||""),address:String(body.address||""),items:orderItems,total,status:"Pending",createdAt:new Date().toISOString()};
+            if(order.phone.length<7||order.address.length<8)return sendJson(res,400,{message:"Enter a valid phone number and delivery address."});
+            const orders=readData(ORDERS_FILE);orders.unshift(order);writeData(ORDERS_FILE,orders);
+            orderItems.forEach(item=>{const product=products.find(p=>p.id===item.productId);product.stock-=item.quantity;});writeData(PRODUCTS_FILE,products);
+            return sendJson(res,201,{message:"Order placed successfully.",order});
+        }
+        if (req.method === "GET" && pathname === "/api/orders/mine") {
+            const user=requireUser(req);if(!user)return sendJson(res,401,{message:"Please sign in to view your orders."});
+            return sendJson(res,200,{orders:readData(ORDERS_FILE).filter(o=>o.userId===user.id)});
+        }
+        if (pathname.startsWith("/api/admin/")) {
+            const admin=requireAdmin(req);if(!admin)return sendJson(res,403,{message:"Admin access required."});
+            if(req.method==="GET"&&pathname==="/api/admin/overview"){
+              const orders=readData(ORDERS_FILE),users=readUsers().filter(u=>u.role!=="admin"),products=readData(PRODUCTS_FILE);
+              const paid=orders.filter(o=>["Paid","Processing","Shipped","Delivered"].includes(o.status));
+              const revenue=paid.reduce((n,o)=>n+o.total,0),today=new Date().toISOString().slice(0,10);
+              const todayOrders=orders.filter(o=>o.createdAt.slice(0,10)===today);
+              const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);const key=d.toISOString().slice(0,10);return {day:d.toLocaleDateString("en-US",{weekday:"short"}),sales:paid.filter(o=>o.createdAt.slice(0,10)===key).reduce((n,o)=>n+o.total,0)};});
+              return sendJson(res,200,{stats:{revenue,orders:orders.length,todayOrders:todayOrders.length,customers:users.length,products:products.length,pending:orders.filter(o=>o.status==="Pending").length},sales:days,orders,customers:users.map(u=>({id:u.id,name:u.username||u.name,email:u.email,joined:u.createdAt})),products,categories:readData(CATEGORIES_FILE)});
+            }
+            if(req.method==="PATCH"&&pathname.startsWith("/api/admin/orders/")){const id=pathname.split("/").pop(),body=await readRequestBody(req),orders=readData(ORDERS_FILE),order=orders.find(o=>o.id===id);if(!order)return sendJson(res,404,{message:"Order not found."});const allowed=["Pending","Paid","Processing","Shipped","Delivered","Cancelled"];if(!allowed.includes(body.status))return sendJson(res,400,{message:"Invalid order status."});if(order.status!=="Cancelled"&&body.status==="Cancelled"){const products=readData(PRODUCTS_FILE);order.items.forEach(item=>{const product=products.find(p=>p.id===item.productId);if(product)product.stock+=item.quantity;});writeData(PRODUCTS_FILE,products);}else if(order.status==="Cancelled"&&body.status!=="Cancelled"){const products=readData(PRODUCTS_FILE);for(const item of order.items){const product=products.find(p=>p.id===item.productId);if(!product||product.stock<item.quantity)return sendJson(res,400,{message:"Cannot reactivate this order because an item is out of stock."});}order.items.forEach(item=>{const product=products.find(p=>p.id===item.productId);product.stock-=item.quantity;});writeData(PRODUCTS_FILE,products);}order.status=body.status;order.updatedAt=new Date().toISOString();writeData(ORDERS_FILE,orders);return sendJson(res,200,{message:"Order status updated.",order});}
+            if(req.method==="POST"&&pathname==="/api/admin/products"){const body=await readRequestBody(req),products=readData(PRODUCTS_FILE);const product={id:Date.now(),name:String(body.name||"").trim(),category:String(body.category||"").trim(),price:Number(body.price),stock:Number(body.stock),tag:String(body.tag||"NEW"),image:String(body.image||"")};if(!product.name||!product.category||!(product.price>0)||product.stock<0||!product.image)return sendJson(res,400,{message:"Complete all product fields with valid values."});products.unshift(product);writeData(PRODUCTS_FILE,products);return sendJson(res,201,{product});}
+            if(req.method==="PATCH"&&pathname.startsWith("/api/admin/products/")){const id=Number(pathname.split("/").pop()),body=await readRequestBody(req),products=readData(PRODUCTS_FILE),product=products.find(p=>p.id===id);if(!product)return sendJson(res,404,{message:"Product not found."});Object.assign(product,{name:String(body.name??product.name),category:String(body.category??product.category),price:Number(body.price??product.price),stock:Number(body.stock??product.stock),tag:String(body.tag??product.tag),image:String(body.image??product.image)});writeData(PRODUCTS_FILE,products);return sendJson(res,200,{product});}
+            if(req.method==="DELETE"&&pathname.startsWith("/api/admin/products/")){const id=Number(pathname.split("/").pop());writeData(PRODUCTS_FILE,readData(PRODUCTS_FILE).filter(p=>p.id!==id));return sendJson(res,200,{message:"Product deleted."});}
+            if(req.method==="POST"&&pathname==="/api/admin/categories"){const body=await readRequestBody(req),name=String(body.name||"").trim(),cats=readData(CATEGORIES_FILE);if(!name)return sendJson(res,400,{message:"Enter a category name."});if(cats.some(c=>c.toLowerCase()===name.toLowerCase()))return sendJson(res,409,{message:"That category already exists."});cats.push(name);writeData(CATEGORIES_FILE,cats);return sendJson(res,201,{categories:cats});}
+            if(req.method==="DELETE"&&pathname.startsWith("/api/admin/categories/")){const name=decodeURIComponent(pathname.split("/").pop()),cats=readData(CATEGORIES_FILE).filter(c=>c!==name);writeData(CATEGORIES_FILE,cats);return sendJson(res,200,{categories:cats});}
+            return sendJson(res,404,{message:"Admin endpoint not found."});
+        }
+        if (pathname.startsWith("/api/")) return sendJson(res,404,{message:"API endpoint not found."});
+
+        if (req.method !== "GET" && req.method !== "HEAD") {
+            res.writeHead(405, { Allow: "GET, HEAD" });
+            return res.end("Method not allowed");
+        }
+
+        serveStatic(req, res, pathname);
+    } catch (error) {
+        console.error("Server error:", error);
+        if (!res.headersSent) sendJson(res, 500, { message: "Something went wrong on the server. Please try again." });
+        else res.end();
+    }
+});
+
+server.listen(PORT, () => {
+    console.log(`KARTZUKI is running at http://localhost:${PORT}`);
+    console.log("Keep this terminal open while testing the website.");
+});

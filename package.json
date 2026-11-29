@@ -1,0 +1,12 @@
+{
+  "name": "kartzuki-store",
+  "version": "1.0.0",
+  "description": "KARTZUKI shopping website with local customer registration and sign-in",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

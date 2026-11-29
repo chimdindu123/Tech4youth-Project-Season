@@ -1,0 +1,36 @@
+[
+  {
+    "id": "KZ-42721488",
+    "userId": "3d3eb7b9-77c8-4568-8ab6-ef5c2c4bcc3b",
+    "customerName": "Chimdi",
+    "email": "chimdinduakpom3@gmail.com",
+    "phone": "09046140229",
+    "address": "Shoprite",
+    "items": [
+      {
+        "productId": 16,
+        "name": "Soft Living Cushion",
+        "price": 12500,
+        "quantity": 1,
+        "image": "https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?w=700&auto=format&fit=crop&q=80"
+      },
+      {
+        "productId": 11,
+        "name": "Kids' Colourful Trainers",
+        "price": 24000,
+        "quantity": 1,
+        "image": "https://images.unsplash.com/photo-1514989940723-e8e51635b782?w=700&auto=format&fit=crop&q=80"
+      },
+      {
+        "productId": 12,
+        "name": "Wireless Earbuds",
+        "price": 26500,
+        "quantity": 1,
+        "image": "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=700&auto=format&fit=crop&q=80"
+      }
+    ],
+    "total": 63000,
+    "status": "Pending",
+    "createdAt": "2026-11-29T08:58:41.488Z"
+  }
+]

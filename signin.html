@@ -6,16 +6,35 @@
     <meta name="theme-color" content="#20232B">
     <title>Sign In | KARTZUKI</title>
     <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
 </head>
 
 <body class="auth-page">
 
-    <!-- Brand loading screen -->
-    <div class="kz-loader" id="brandLoader">
+    <!-- KARTZUKI brand loading screen -->
+    <div class="kz-loader" id="brandLoader" aria-label="Loading KARTZUKI">
         <div class="kz-loader-content">
-            <div class="kz-loader-logo">
-                <!-- Keep your KARTZUKI logo SVG here -->
+            <div class="kz-loader-logo" aria-hidden="true">
+                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="authOrangeBlade" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#FF9D42" />
+                            <stop offset="100%" stop-color="#FF6A00" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M9 20 H21 L29 69 Q30 76 37 76 H73 Q79 76 81 69 L89 38 H30"
+                          fill="none" stroke="url(#authOrangeBlade)" stroke-width="6"
+                          stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M39 48 H78" stroke="#FF9D42" stroke-width="4" stroke-linecap="round" />
+                    <path d="M57 7 L83 19 L48 63 L43 51 Z" fill="url(#authOrangeBlade)" />
+                    <path d="M57 7 L65 31" stroke="#F4F1EC" stroke-width="2.5" fill="none" />
+                    <circle cx="39" cy="88" r="6" fill="#FF6A00" />
+                    <circle cx="73" cy="88" r="6" fill="#FF9D42" />
+                </svg>
             </div>
+            <h1 class="kz-loader-name">KARTZUKI<span>.</span></h1>
+            <p class="kz-loader-tagline">THE FUTURE IS IN YOUR CART.</p>
+            <div class="kz-loader-line" aria-hidden="true"></div>
         </div>
     </div>
 
@@ -44,13 +63,14 @@
             <form class="auth-form" id="signinForm">
 
                 <div class="form-group">
-                    <label for="signinEmail">Email Address</label>
+                    <label for="signinEmail">Email or Username</label>
 
                     <input
-                        type="email"
+                        type="text"
                         id="signinEmail"
-                        placeholder="Enter your email"
-                        autocomplete="email"
+                        name="identifier"
+                        placeholder="Enter your email or username"
+                        autocomplete="username"
                         required
                     >
                 </div>
@@ -62,6 +82,7 @@
                         <input
                             type="password"
                             id="signinPassword"
+                            name="password"
                             placeholder="Enter your password"
                             autocomplete="current-password"
                             required
@@ -71,6 +92,7 @@
                             type="button"
                             class="password-toggle"
                             data-target="signinPassword"
+                            aria-label="Show password"
                         >
                             Show
                         </button>
@@ -81,7 +103,7 @@
                 <div class="auth-options">
 
                     <label class="auth-check-row">
-                        <input type="checkbox" id="rememberMe">
+                        <input type="checkbox" id="rememberMe" name="rememberMe">
                         <span>Remember me</span>
                     </label>
 
@@ -112,6 +134,5 @@
 
     </main>
 
-    <script src="script.js"></script>
 </body>
 </html>
