@@ -15,7 +15,49 @@ function renderCategories(){$("categoryList").innerHTML=data.categories.map(c=>`
 function renderCustomers(){const term=($("customerSearch")?.value||"").toLowerCase();$("customersTable").innerHTML=data.customers.filter(c=>(c.name+c.email).toLowerCase().includes(term)).map(c=>{const orders=data.orders.filter(o=>o.userId===c.id);return `<tr><td>${c.name}</td><td>${c.email}</td><td>${new Date(c.joined).toLocaleDateString()}</td><td>${orders.length}</td><td>${money(orders.filter(o=>o.status!=="Cancelled").reduce((n,o)=>n+o.total,0))}</td></tr>`}).join("")||'<tr><td colspan="5" class="empty-row">No customers found.</td></tr>'}
 async function load(){try{data=await api("/api/admin/overview");renderStats("statsGrid",data.stats);renderStats("reportSummary",data.stats);chart("salesChart");chart("reportChart");renderOrders();renderProducts();renderCategories();renderCustomers()}catch(e){notice(e.message,true);if(e.message.includes("Admin"))location.href="signin.html"}}
 $("ordersTable").addEventListener("change",async e=>{const s=e.target.closest("[data-order]");if(!s)return;try{await api("/api/admin/orders/"+s.dataset.order,{method:"PATCH",body:JSON.stringify({status:s.value})});notice("Order status updated.");await load()}catch(err){notice(err.message,true)}});
-$("productForm").addEventListener("submit",async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.target));try{await api("/api/admin/products",{method:"POST",body:JSON.stringify(body)});e.target.reset();notice("Product added to the catalogue.");await load()}catch(err){notice(err.message,true)}});
+const imageInput=$("productImage"),imagePreview=$("imagePreview"),imagePreviewText=$("imagePreviewText");
+function prepareProductImage(file){
+return new Promise((resolve,reject)=>{
+if(!file)return reject(new Error("Please choose a product photo."));
+if(!["image/jpeg","image/png","image/webp"].includes(file.type))return reject(new Error("Choose a JPG, PNG or WEBP image."));
+const reader=new FileReader();
+reader.onload=()=>{
+const picture=new Image();
+picture.onload=()=>{
+const maxSide=1000,scale=Math.min(1,maxSide/Math.max(picture.width,picture.height));
+const canvas=document.createElement("canvas");
+canvas.width=Math.max(1,Math.round(picture.width*scale));
+canvas.height=Math.max(1,Math.round(picture.height*scale));
+canvas.getContext("2d").drawImage(picture,0,0,canvas.width,canvas.height);
+resolve(canvas.toDataURL("image/jpeg",0.78));
+};
+picture.onerror=()=>reject(new Error("This image could not be opened. Try another photo."));
+picture.src=reader.result;
+};
+reader.onerror=()=>reject(new Error("Could not read that photo. Please try again."));
+reader.readAsDataURL(file);
+});
+}
+imageInput.addEventListener("change",()=>{
+const file=imageInput.files[0];
+if(!file){imagePreview.hidden=true;imagePreviewText.hidden=false;return;}
+const previewUrl=URL.createObjectURL(file);
+imagePreview.src=previewUrl;imagePreview.hidden=false;imagePreviewText.hidden=true;
+});
+$("productForm").addEventListener("submit",async e=>{
+e.preventDefault();
+const button=e.target.querySelector('button[type="submit"],button:not([type])');
+if(button){button.disabled=true;button.textContent="Adding product...";}
+try{
+const form=new FormData(e.target);
+const image=await prepareProductImage(imageInput.files[0]);
+const body={name:form.get("name"),category:form.get("category"),price:form.get("price"),stock:form.get("stock"),tag:form.get("tag"),image};
+await api("/api/admin/products",{method:"POST",body:JSON.stringify(body)});
+e.target.reset();imagePreview.hidden=true;imagePreview.removeAttribute("src");imagePreviewText.hidden=false;
+notice("Product added with its photo.");await load();
+}catch(err){notice(err.message,true)}
+finally{if(button){button.disabled=false;button.textContent="Add product";}}
+});
 $("productsTable").addEventListener("click",async e=>{const del=e.target.closest("[data-delete-product]"),edit=e.target.closest("[data-edit]");try{if(del){if(!confirm("Delete this product?"))return;await api("/api/admin/products/"+del.dataset.deleteProduct,{method:"DELETE"});notice("Product deleted.")}else if(edit){const product=data.products.find(p=>p.id===Number(edit.dataset.edit));const name=prompt("Product name",product.name);if(name===null)return;const price=prompt("Price in naira",product.price);if(price===null)return;const stock=prompt("Stock quantity",product.stock);if(stock===null)return;const category=prompt("Category",product.category);if(category===null)return;await api("/api/admin/products/"+product.id,{method:"PATCH",body:JSON.stringify({name,price,stock,category})});notice("Product updated.")}await load()}catch(err){notice(err.message,true)}});
 $("categoryForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/admin/categories",{method:"POST",body:JSON.stringify({name:new FormData(e.target).get("name")})});e.target.reset();notice("Category added.");await load()}catch(err){notice(err.message,true)}});
 $("categoryList").addEventListener("click",async e=>{const b=e.target.closest("[data-delete-category]");if(!b)return;if(!confirm("Remove this category? Existing products in it will remain in the catalogue."))return;try{await api("/api/admin/categories/"+b.dataset.deleteCategory,{method:"DELETE"});notice("Category removed.");await load()}catch(err){notice(err.message,true)}});
