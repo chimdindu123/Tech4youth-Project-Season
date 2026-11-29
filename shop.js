@@ -29,7 +29,7 @@ const name=String(p.name||"").toLowerCase();
 const productCategory=normalizeCategory(p.category);
 const extra=[p.brand,p.tag,p.description].map(value=>String(value||"").toLowerCase()).join(" ");
 const matchesSearch=!term||name.includes(term)||productCategory.includes(term)||extra.includes(term);
-const matchesCategory=!term||wantedCategory==="all"||productCategory===wantedCategory;
+const matchesCategory=term.length>0||wantedCategory==="all"||productCategory===wantedCategory;
 return matchesSearch&&matchesCategory;
 });
 if(sort.value==="low-high")items.sort((a,b)=>Number(a.price||0)-Number(b.price||0));
