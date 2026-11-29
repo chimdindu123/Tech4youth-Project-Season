@@ -16,21 +16,26 @@ let products=[
 {id:14,name:"Women's Classic Trainers",category:"Women",price:44500,stock:5,tag:"TRENDING",image:"https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=700&auto=format&fit=crop&q=80"},
 {id:15,name:"Kids' School Backpack",category:"Kids",price:19500,stock:13,tag:"SCHOOL ESSENTIAL",image:"https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=700&auto=format&fit=crop&q=80"},
 {id:16,name:"Soft Living Cushion",category:"Lifestyle",price:12500,stock:14,tag:"HOME STYLE",image:"https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?w=700&auto=format&fit=crop&q=80"}];
-const $=id=>document.getElementById(id),category=document.body.dataset.category||"All",search=$("productSearch"),sort=$("sortProducts"),grid=$("productGrid"),cartItems=$("cartItems"),cartEmpty=$("cartEmpty"),cartSummary=$("cartSummary"),cart=JSON.parse(localStorage.getItem("kartzukiCart")||"[]"),user=JSON.parse(localStorage.getItem("kartzukiUser")||"null");
+const $=id=>document.getElementById(id);
+const pageName=window.location.pathname.split("/").pop().toLowerCase();
+const pageCategories={"shop.html":"All","men.html":"Men","women.html":"Women","kids.html":"Kids","electronics.html":"Electronics","home.html":"Home","style-category.html":"Style","lifestyle.html":"Lifestyle"};
+const category=pageCategories[pageName]||document.body.dataset.category||"All";
+const search=$("productSearch"),sort=$("sortProducts"),grid=$("productGrid"),cartItems=$("cartItems"),cartEmpty=$("cartEmpty"),cartSummary=$("cartSummary"),cart=JSON.parse(localStorage.getItem("kartzukiCart")||"[]"),user=JSON.parse(localStorage.getItem("kartzukiUser")||"null");
 if(user&&(user.username||user.name)){$("accountGreeting").textContent="Hi, "+(user.username||user.name).split(" ")[0];$("storeAccountLink").href="orders.html";}
 document.querySelectorAll(".category-strip a").forEach(a=>{if(a.dataset.page===category)a.classList.add("active");});$("catalogueTitle").textContent=category==="All"?"Just for you":category+" finds";$("storeYear").textContent=new Date().getFullYear();
 function money(n){return new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(n)}function toast(msg){let el=$("toastMessage");el.textContent=msg;el.classList.add("show");clearTimeout(window.kzToast);window.kzToast=setTimeout(()=>el.classList.remove("show"),2200)}
 function normalizeCategory(value){return String(value||"").trim().toLowerCase().replace(/\s+/g," ")}
 function render(){
-let term=search.value.trim().toLowerCase();
+let term=search.value.trim().toLowerCase().replace(/[\s-]+/g,"");
 let wantedCategory=normalizeCategory(category);
 let items=products.filter(p=>{
 const name=String(p.name||"").toLowerCase();
 const productCategory=normalizeCategory(p.category);
 const extra=[p.brand,p.tag,p.description].map(value=>String(value||"").toLowerCase()).join(" ");
-const matchesSearch=!term||name.includes(term)||productCategory.includes(term)||extra.includes(term);
-const matchesCategory=term.length>0||wantedCategory==="all"||productCategory===wantedCategory;
-return matchesSearch&&matchesCategory;
+const searchableText=(name+" "+productCategory+" "+extra).replace(/[\s-]+/g,"");
+const matchesSearch=!term||searchableText.includes(term);
+const matchesCategory=wantedCategory==="all"||productCategory===wantedCategory;
+return term ? matchesSearch : matchesCategory;
 });
 if(sort.value==="low-high")items.sort((a,b)=>Number(a.price||0)-Number(b.price||0));
 else if(sort.value==="high-low")items.sort((a,b)=>Number(b.price||0)-Number(a.price||0));
