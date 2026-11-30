@@ -1,0 +1,11 @@
+[
+  {
+    "code": "KARTZUKI10",
+    "type": "percent",
+    "value": 10,
+    "minSubtotal": 20000,
+    "maxDiscount": 5000,
+    "active": true,
+    "usedCount": 0
+  }
+]
