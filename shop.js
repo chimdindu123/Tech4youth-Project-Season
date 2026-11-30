@@ -13,18 +13,40 @@ const escapeHTML=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","
 function money(n){return new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(Number(n)||0)}
 function toast(msg){const el=$("toastMessage");el.textContent=msg;el.classList.add("show");clearTimeout(window.kzToast);window.kzToast=setTimeout(()=>el.classList.remove("show"),2600)}
 function normalizeCategory(value){
-const raw=String(value||"").toLowerCase().trim();
-const key=raw.replace(/\'s\b/g,"s").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
-const aliases={
-  "men":"men","mens":"men","menswear":"men","male":"men","man":"men","men clothing":"men","mens clothing":"men","men fashion":"men","mens fashion":"men","male clothing":"men",
-  "women":"women","womens":"women","womenswear":"women","female":"women","woman":"women","women clothing":"women","womens clothing":"women","women fashion":"women","womens fashion":"women","female clothing":"women",
-  "kids":"kids","kid":"kids","children":"kids","childrens":"kids","child":"kids","kidswear":"kids","children clothing":"kids","kids clothing":"kids","childrens clothing":"kids",
-  "electronics":"electronics","electronic":"electronics","electronic devices":"electronics",
-  "home":"home","homeware":"home","home decor":"home","home living":"home","household":"home",
-  "style":"style","styles":"style","fashion accessories":"style",
-  "lifestyle":"lifestyle","life style":"lifestyle"
-};
-return aliases[key]||key;
+  if(value && typeof value==="object") value=value.name||value.title||value.label||value.category||"";
+  return String(value||"").toLowerCase().replace(/&/g," and ").replace(/['’`]/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+}
+function productCategoryValues(p){
+  const values=[p.category,p.categoryName,p.category_name,p.productCategory,p.type,p.department];
+  if(p.category && typeof p.category==="object") values.push(p.category.name,p.category.title,p.category.label);
+  return values.filter(v=>v!==undefined&&v!==null).map(normalizeCategory).filter(Boolean);
+}
+function categoryMatchesProduct(p,wanted){
+  if(wanted==="all") return true;
+  const values=productCategoryValues(p);
+  const name=normalizeCategory([p.name,p.title,p.brand,p.tag,p.description].filter(Boolean).join(" "));
+  const aliases={
+    men:["men","mens","menswear","male","men clothing","mens clothing","men fashion","mens fashion","clothing men","fashion men"],
+    women:["women","womens","womenswear","female","ladies","lady","women clothing","womens clothing","women fashion","womens fashion","clothing women","fashion women"],
+    kids:["kids","kid","children","childrens","child","boys","girls","kidswear","children clothing","kids clothing"],
+    electronics:["electronics","electronic","gadgets","tech","technology","devices"],
+    home:["home","household","homeware","home decor","furniture","kitchen"],
+    style:["style","accessories","fashion accessories","watches","jewellery","jewelry","sunglasses"],
+    lifestyle:["lifestyle","travel","bags","sports","fitness","everyday essentials"]
+  };
+  const aliasesFor=aliases[wanted]||[wanted];
+  const matches=value=>aliasesFor.some(alias=>value===alias||value.startsWith(alias+" ")||value.endsWith(" "+alias));
+  if(values.some(matches)) return true;
+  // Older products may use a broad category such as "Clothing" or
+  // "Fashion". Use the product name/details to identify its audience.
+  if(wanted==="men" && /\b(men|mens|male|man)\b/.test(name)) return true;
+  if(wanted==="women" && /\b(women|womens|female|ladies|lady)\b/.test(name)) return true;
+  if(wanted==="kids" && /\b(kids|children|child|boys|girls|toddler)\b/.test(name)) return true;
+  if(wanted==="electronics" && /\b(electronic|headphones|earbuds|speaker|phone|laptop|keyboard|charger|camera|tablet|watch)\b/.test(name)) return true;
+  if(wanted==="home" && /\b(home|kitchen|furniture|lamp|cushion|coffee set|decor)\b/.test(name)) return true;
+  if(wanted==="style" && /\b(watch|sunglasses|jewelry|jewellery|bracelet|necklace|accessory)\b/.test(name)) return true;
+  if(wanted==="lifestyle" && /\b(backpack|travel|fitness|sports|lifestyle)\b/.test(name)) return true;
+  return false;
 }
 function saveLocal(){localStorage.setItem("kartzukiWishlist",JSON.stringify(wishlist));localStorage.setItem("kartzukiRecentlyViewed",JSON.stringify(recentlyViewed))}
 if(user&&(user.username||user.name)){$("accountGreeting").textContent="Hi, "+(user.username||user.name).split(" ")[0];$("storeAccountLink").href="orders.html";}
@@ -38,7 +60,7 @@ if(!$("productsSection")){const section=$("productGrid").closest(".products-sect
 // Product quick view and review dialog.
 const modal=document.createElement("div");modal.className="product-modal-backdrop";modal.id="productModal";modal.innerHTML='<section class="product-modal" role="dialog" aria-modal="true" aria-label="Product details"><button class="modal-close" id="productModalClose" type="button" aria-label="Close">×</button><div id="productModalContent"></div></section>';document.body.appendChild(modal);
 function productCard(p,compact=false){const saved=wishlist.includes(p.id);return `<article class="product-card ${compact?'compact-card':''}"><div class="product-image-wrap"><img class="product-image" src="${escapeHTML(p.image||"")}" alt="${escapeHTML(p.name)}" loading="lazy"><span class="product-tag">${escapeHTML(p.tag||"NEW")}</span><button class="wishlist-button ${saved?'saved':''}" type="button" data-wishlist="${p.id}" aria-label="${saved?'Remove from':'Add to'} wishlist">${saved?'♥':'♡'}</button><button class="quick-add" type="button" data-add="${p.id}" aria-label="Add ${escapeHTML(p.name)} to cart">+</button></div><div class="product-info"><span class="product-category">${escapeHTML(p.category||"General")}</span><h3>${escapeHTML(p.name||"Unnamed product")}</h3><div class="product-rating" data-open-product="${p.id}"><small>Read reviews & rate this product →</small></div><div class="product-bottom"><strong class="product-price">${money(p.price)}</strong><button class="add-cart-button" type="button" data-add="${p.id}">Add to cart</button></div><button class="quick-view-button" type="button" data-open-product="${p.id}">View details & reviews →</button></div></article>`}
-function render(){const term=search.value.trim().toLowerCase().replace(/[\s-]+/g,"");const wanted=normalizeCategory(category);let items=products.filter(p=>{const cat=normalizeCategory(p.category),text=(String(p.name||"")+" "+cat+" "+[p.brand,p.tag,p.description].join(" ")).toLowerCase().replace(/[\s-]+/g,"");const inCategory=wanted==="all"||cat===wanted;return inCategory&&(!term||text.includes(term))});if($("wishlistToggle").classList.contains("active"))items=items.filter(p=>wishlist.includes(p.id));if(sort.value==="low-high")items.sort((a,b)=>a.price-b.price);else if(sort.value==="high-low")items.sort((a,b)=>b.price-a.price);else if(sort.value==="name")items.sort((a,b)=>String(a.name).localeCompare(String(b.name)));grid.innerHTML=items.map(p=>productCard(p)).join("");$("emptyProducts").hidden=items.length>0;$("wishlistCount").textContent=wishlist.length;}
+function render(){const term=search.value.trim().toLowerCase().replace(/[\s-]+/g,"");const wanted=normalizeCategory(category);let items=products.filter(p=>{const cat=productCategoryValues(p).join(" "),text=(String(p.name||p.title||"")+" "+cat+" "+[p.brand,p.tag,p.description].join(" ")).toLowerCase().replace(/[\s-]+/g,"");return term?text.includes(term):categoryMatchesProduct(p,wanted)});if($("wishlistToggle").classList.contains("active"))items=items.filter(p=>wishlist.includes(p.id));if(sort.value==="low-high")items.sort((a,b)=>a.price-b.price);else if(sort.value==="high-low")items.sort((a,b)=>b.price-a.price);else if(sort.value==="name")items.sort((a,b)=>String(a.name).localeCompare(String(b.name)));grid.innerHTML=items.map(p=>productCard(p)).join("");$("emptyProducts").hidden=items.length>0;$("wishlistCount").textContent=wishlist.length;}
 function renderDiscovery(){const recent=recentlyViewed.map(id=>products.find(p=>p.id===id)).filter(Boolean).slice(0,4);$("recentGrid").innerHTML=recent.map(p=>productCard(p,true)).join("");$("recentSection").hidden=!recent.length;let preferred=recent[0]?.category;let rec=products.filter(p=>!recentlyViewed.includes(p.id)&&(!preferred||p.category===preferred)).slice(0,4);if(rec.length<2)rec=products.filter(p=>!recentlyViewed.includes(p.id)).slice(0,4);$("recommendGrid").innerHTML=rec.map(p=>productCard(p,true)).join("");$("recommendSection").hidden=!rec.length;}
 search.addEventListener("input",render);sort.addEventListener("change",render);$("wishlistToggle").addEventListener("click",()=>{$("wishlistToggle").classList.toggle("active");$("showAllProducts").classList.toggle("active",!$("wishlistToggle").classList.contains("active"));render()});$("showAllProducts").addEventListener("click",()=>{$("wishlistToggle").classList.remove("active");$("showAllProducts").classList.add("active");render()});
 function saveCart(){localStorage.setItem("kartzukiCart",JSON.stringify(cart))}
