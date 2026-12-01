@@ -83,11 +83,11 @@
                 checkout →</button>
         </div>
     </aside>
-    <div class="checkout-backdrop" id="checkoutBackdrop">
+    <div class="checkout-backdrop" id="checkoutBackdrop" aria-hidden="true">
         <form class="checkout-modal" id="checkoutForm"><button type="button" class="checkout-close" id="checkoutClose"
                 aria-label="Close">×</button><span class="store-eyebrow">ALMOST THERE</span>
             <h2>Delivery details</h2>
-            <p>Where should we send your KARTZUKI order?</p><label>Phone number<input name="phone" type="tel"
+            <p>Where should we send your KARTZUKI order?</p><label>Phone number<input id="checkoutPhone" name="phone" type="tel"
                     minlength="7" required placeholder="e.g. 08012345678"></label><label>Delivery address<textarea
                     name="address" minlength="8" required rows="3"
                     placeholder="House number, street, area and city"></textarea></label><button
