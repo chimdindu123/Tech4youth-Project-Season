@@ -1,13 +1,235 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#20232B"><title>Admin Dashboard | KARTZUKI</title><link rel="stylesheet" href="admin.css"><script src="admin.js" defer></script></head>
-<body><div class="admin-shell"><aside class="sidebar"><a class="brand" href="shop.html"><span>K.</span> KARTZUKI</a><p class="side-label">STORE MANAGEMENT</p><nav id="adminNav"><button class="active" data-tab="overview">▦ Overview</button><button data-tab="orders">▤ Orders</button><button data-tab="inventory">▣ Inventory</button><button data-tab="products">◇ Products</button><button data-tab="categories">▧ Categories</button><button data-tab="customers">♙ Customers</button><button data-tab="reports">▥ Analytics</button><button data-tab="notifications">♢ Notifications <span id="notificationBadge" class="nav-badge" hidden>0</span></button></nav><a class="back-store" href="shop.html">← Back to store</a></aside>
-<main class="admin-main"><header class="topbar"><div><span class="eyebrow">KARTZUKI CONTROL CENTRE</span><h1 id="pageTitle">Overview</h1></div><div class="admin-user"><span class="admin-avatar">A</span><span>Administrator</span><button id="logoutButton">Sign out</button></div></header><div id="notice" class="notice" hidden></div>
-<section class="panel active" id="panel-overview"><div class="stat-grid" id="statsGrid"></div><div class="panel-grid"><article class="content-card"><div class="card-heading"><div><span class="eyebrow">LAST 7 DAYS</span><h2>Sales overview</h2></div><button class="text-button" data-jump="reports">Full analytics →</button></div><div class="sales-chart" id="salesChart"></div></article><article class="content-card"><div class="card-heading"><div><span class="eyebrow">NEEDS ATTENTION</span><h2>Recent orders</h2></div><button class="text-button" data-jump="orders">View all →</button></div><div id="recentOrders"></div></article></div><div class="panel-grid lower-grid"><article class="content-card"><div class="card-heading"><div><span class="eyebrow">BEST PERFORMERS</span><h2>Top-selling products</h2></div></div><div id="topProducts"></div></article><article class="content-card"><div class="card-heading"><div><span class="eyebrow">STOCK WATCH</span><h2>Low-stock products</h2></div><button class="text-button" data-jump="inventory">Manage stock →</button></div><div id="lowStockPreview"></div></article></div></section>
-<section class="panel" id="panel-orders"><div class="section-toolbar"><div><span class="eyebrow">FULFILMENT</span><h2>Customer orders</h2></div><input id="orderSearch" placeholder="Search order, customer or product"></div><div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th><th>Update</th></tr></thead><tbody id="ordersTable"></tbody></table></div></section>
-<section class="panel" id="panel-inventory"><div class="section-toolbar"><div><span class="eyebrow">STOCK CONTROL</span><h2>Inventory management</h2><p class="muted">Update quantities and watch low-stock products.</p></div><input id="inventorySearch" placeholder="Search products"></div><div class="inventory-summary" id="inventorySummary"></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Current stock</th><th>Stock level</th><th>New quantity</th><th>Action</th></tr></thead><tbody id="inventoryTable"></tbody></table></div></section>
-<section class="panel" id="panel-products"><div class="section-toolbar"><div><span class="eyebrow">CATALOGUE</span><h2>Manage products</h2></div></div><form id="productForm" class="form-card"><h3>Add a product</h3><div class="form-grid"><label>Product name<input name="name" required></label><label>Category<select name="category" id="productCategory"></select></label><label>Price (₦)<input name="price" type="number" min="1" required></label><label>Stock quantity<input name="stock" type="number" min="0" value="1" required></label><label>Product tag<input name="tag" value="NEW"></label><label class="image-upload-label">Product photo<input id="productImage" name="imageFile" type="file" accept="image/jpeg,image/png,image/webp" required><small>Choose a photo from your device (JPG, PNG or WEBP).</small></label><div class="image-preview-wrap"><img id="imagePreview" alt="Product image preview" hidden><span id="imagePreviewText">Your image preview will appear here.</span></div></div><button class="primary-button">Add product</button></form><div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead><tbody id="productsTable"></tbody></table></div></section>
-<section class="panel" id="panel-categories"><div class="section-toolbar"><div><span class="eyebrow">STORE STRUCTURE</span><h2>Manage categories</h2></div></div><form id="categoryForm" class="inline-form"><input name="name" placeholder="New category name" required><button class="primary-button">Add category</button></form><div class="category-list" id="categoryList"></div></section>
-<section class="panel" id="panel-customers"><div class="section-toolbar"><div><span class="eyebrow">CUSTOMER DIRECTORY</span><h2>Customer management</h2></div><input id="customerSearch" placeholder="Search customers"></div><div class="customer-summary" id="customerSummary"></div><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Email</th><th>Joined</th><th>Orders</th><th>Total spent</th><th>Details</th></tr></thead><tbody id="customersTable"></tbody></table></div><article class="content-card customer-detail-card" id="customerDetails" hidden></article></section>
-<section class="panel" id="panel-reports"><div class="section-toolbar"><div><span class="eyebrow">BUSINESS PERFORMANCE</span><h2>Sales analytics</h2></div><button class="primary-button" id="exportReport">Export CSV ↓</button></div><div id="reportSummary" class="stat-grid"></div><article class="content-card"><span class="eyebrow">REVENUE BY DAY</span><h2>Last 7 days</h2><div class="sales-chart" id="reportChart"></div></article><div class="panel-grid lower-grid"><article class="content-card"><span class="eyebrow">PRODUCT PERFORMANCE</span><h2>Top products</h2><div id="reportTopProducts"></div></article><article class="content-card"><span class="eyebrow">ORDER HEALTH</span><h2>Order status breakdown</h2><div id="statusBreakdown"></div></article></div><div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th>Revenue</th></tr></thead><tbody id="reportOrders"></tbody></table></div></section>
-<section class="panel" id="panel-notifications"><div class="section-toolbar"><div><span class="eyebrow">STORE ACTIVITY</span><h2>Admin notifications</h2><p class="muted">New orders, low stock and new customer reviews.</p></div><button class="primary-button" id="markAllRead">Mark all as read</button></div><div class="notification-list" id="notificationList"></div></section>
-</main></div></body></html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#20232B">
+    <title>Admin Dashboard | KARTZUKI</title>
+    <link rel="stylesheet" href="admin.css">
+    <script src="admin.js" defer></script>
+</head>
+
+<body>
+    <div class="admin-shell">
+        <aside class="sidebar"><a class="brand" href="shop.html"><span>K.</span> KARTZUKI</a>
+            <p class="side-label">STORE MANAGEMENT</p>
+            <nav id="adminNav"><button class="active" data-tab="overview">▦ Overview</button><button data-tab="orders">▤
+                    Orders</button><button data-tab="inventory">▣ Inventory</button><button data-tab="products">◇
+                    Products</button><button data-tab="categories">▧ Categories</button><button data-tab="customers">♙
+                    Customers</button><button data-tab="reports">▥ Analytics</button><button data-tab="notifications">♢
+                    Notifications <span id="notificationBadge" class="nav-badge" hidden>0</span></button></nav><a
+                class="back-store" href="shop.html">← Back to store</a>
+        </aside>
+        <main class="admin-main">
+            <header class="topbar">
+                <div><span class="eyebrow">KARTZUKI CONTROL CENTRE</span>
+                    <h1 id="pageTitle">Overview</h1>
+                </div>
+                <div class="admin-user"><span class="admin-avatar">A</span><span>Administrator</span><button
+                        id="logoutButton">Sign out</button></div>
+            </header>
+            <div id="notice" class="notice" hidden></div>
+            <section class="panel active" id="panel-overview">
+                <div class="stat-grid" id="statsGrid"></div>
+                <div class="panel-grid">
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div><span class="eyebrow">LAST 7 DAYS</span>
+                                <h2>Sales overview</h2>
+                            </div><button class="text-button" data-jump="reports">Full analytics →</button>
+                        </div>
+                        <div class="sales-chart" id="salesChart"></div>
+                    </article>
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div><span class="eyebrow">NEEDS ATTENTION</span>
+                                <h2>Recent orders</h2>
+                            </div><button class="text-button" data-jump="orders">View all →</button>
+                        </div>
+                        <div id="recentOrders"></div>
+                    </article>
+                </div>
+                <div class="panel-grid lower-grid">
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div><span class="eyebrow">BEST PERFORMERS</span>
+                                <h2>Top-selling products</h2>
+                            </div>
+                        </div>
+                        <div id="topProducts"></div>
+                    </article>
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div><span class="eyebrow">STOCK WATCH</span>
+                                <h2>Low-stock products</h2>
+                            </div><button class="text-button" data-jump="inventory">Manage stock →</button>
+                        </div>
+                        <div id="lowStockPreview"></div>
+                    </article>
+                </div>
+            </section>
+            <section class="panel" id="panel-orders">
+                <div class="section-toolbar">
+                    <div><span class="eyebrow">FULFILMENT</span>
+                        <h2>Customer orders</h2>
+                    </div><input id="orderSearch" placeholder="Search order, customer or product">
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Order</th>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th>Update</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ordersTable"></tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel" id="panel-inventory">
+                <div class="section-toolbar">
+                    <div><span class="eyebrow">STOCK CONTROL</span>
+                        <h2>Inventory management</h2>
+                        <p class="muted">Update quantities and watch low-stock products.</p>
+                    </div><input id="inventorySearch" placeholder="Search products">
+                </div>
+                <div class="inventory-summary" id="inventorySummary"></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Category</th>
+                                <th>Current stock</th>
+                                <th>Stock level</th>
+                                <th>New quantity</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryTable"></tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel" id="panel-products">
+                <div class="section-toolbar">
+                    <div><span class="eyebrow">CATALOGUE</span>
+                        <h2>Manage products</h2>
+                    </div>
+                </div>
+                <form id="productForm" class="form-card">
+                    <h3>Add a product</h3>
+                    <div class="form-grid"><label>Product name<input name="name" required></label><label>Category<select
+                                name="category" id="productCategory"></select></label><label>Price (₦)<input
+                                name="price" type="number" min="1" required></label><label>Stock quantity<input
+                                name="stock" type="number" min="0" value="1" required></label><label>Product tag<input
+                                name="tag" value="NEW"></label><label class="image-upload-label">Product photo<input
+                                id="productImage" name="imageFile" type="file" accept="image/jpeg,image/png,image/webp"
+                                required><small>Choose a photo from your device (JPG, PNG or WEBP).</small></label>
+                        <div class="image-preview-wrap"><img id="imagePreview" alt="Product image preview" hidden><span
+                                id="imagePreviewText">Your image preview will appear here.</span></div>
+                    </div><button class="primary-button">Add product</button>
+                </form>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Category</th>
+                                <th>Price</th>
+                                <th>Stock</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productsTable"></tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel" id="panel-categories">
+                <div class="section-toolbar">
+                    <div><span class="eyebrow">STORE STRUCTURE</span>
+                        <h2>Manage categories</h2>
+                    </div>
+                </div>
+                <form id="categoryForm" class="inline-form"><input name="name" placeholder="New category name"
+                        required><button class="primary-button">Add category</button></form>
+                <div class="category-list" id="categoryList"></div>
+            </section>
+            <section class="panel" id="panel-customers">
+                <div class="section-toolbar">
+                    <div><span class="eyebrow">CUSTOMER DIRECTORY</span>
+                        <h2>Customer management</h2>
+                    </div><input id="customerSearch" placeholder="Search customers">
+                </div>
+                <div class="customer-summary" id="customerSummary"></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Customer</th>
+                                <th>Email</th>
+                                <th>Joined</th>
+                                <th>Orders</th>
+                                <th>Total spent</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customersTable"></tbody>
+                    </table>
+                </div>
+                <article class="content-card customer-detail-card" id="customerDetails" hidden></article>
+            </section>
+            <section class="panel" id="panel-reports">
+                <div class="section-toolbar">
+                    <div><span class="eyebrow">BUSINESS PERFORMANCE</span>
+                        <h2>Sales analytics</h2>
+                    </div><button class="primary-button" id="exportReport">Export CSV ↓</button>
+                </div>
+                <div id="reportSummary" class="stat-grid"></div>
+                <article class="content-card"><span class="eyebrow">REVENUE BY DAY</span>
+                    <h2>Last 7 days</h2>
+                    <div class="sales-chart" id="reportChart"></div>
+                </article>
+                <div class="panel-grid lower-grid">
+                    <article class="content-card"><span class="eyebrow">PRODUCT PERFORMANCE</span>
+                        <h2>Top products</h2>
+                        <div id="reportTopProducts"></div>
+                    </article>
+                    <article class="content-card"><span class="eyebrow">ORDER HEALTH</span>
+                        <h2>Order status breakdown</h2>
+                        <div id="statusBreakdown"></div>
+                    </article>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Order</th>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportOrders"></tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel" id="panel-notifications">
+                <div class="section-toolbar">
+                    <div><span class="eyebrow">STORE ACTIVITY</span>
+                        <h2>Admin notifications</h2>
+                        <p class="muted">New orders, low stock and new customer reviews.</p>
+                    </div><button class="primary-button" id="markAllRead">Mark all as read</button>
+                </div>
+                <div class="notification-list" id="notificationList"></div>
+            </section>
+        </main>
+    </div>
+</body>
+
+</html>
