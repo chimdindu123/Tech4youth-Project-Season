@@ -66,6 +66,23 @@ function readUsers() {
 function saveUsers(users) { fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), "utf8"); }
 function readData(file, fallback=[]) { try { return JSON.parse(fs.readFileSync(file,"utf8")); } catch { return fallback; } }
 function writeData(file, data) { fs.writeFileSync(file, JSON.stringify(data,null,2),"utf8"); }
+function canonicalStoreCategory(value) {
+    const clean = String(value ?? "").toLowerCase()
+        .replace(/&/g, " and ").replace(/[’'`]/g, "")
+        .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+    if (!clean) return "";
+    const rules = [
+        ["Men", /^(men|mens|man|male)(\s|$)|\b(menswear|men clothing|mens clothing|men fashion|mens fashion)\b/],
+        ["Women", /^(women|womens|woman|female|ladies|lady)(\s|$)|\b(womenswear|women clothing|womens clothing|women fashion|womens fashion)\b/],
+        ["Kids", /^(kids|kid|children|child|boys|girls)(\s|$)|\b(kidswear|childrens clothing|kids clothing)\b/],
+        ["Electronics", /^(electronics|electronic|gadgets|tech|technology|devices)(\s|$)/],
+        ["Home", /^(home|household|homeware|home decor|furniture|kitchen)(\s|$)/],
+        ["Style", /^(style|accessories|fashion accessories|watches|jewellery|jewelry|sunglasses)(\s|$)/],
+        ["Lifestyle", /^(lifestyle|travel|bags|sports|fitness)(\s|$)/]
+    ];
+    for (const [label, pattern] of rules) if (pattern.test(clean)) return label;
+    return String(value).trim();
+}
 function requireUser(req) { const s=getSession(req); return s ? readUsers().find(u=>u.id===s.userId) : null; }
 function requireAdmin(req) { const u=requireUser(req); return u && u.role==="admin" ? u : null; }
 
@@ -351,7 +368,13 @@ const server = http.createServer(async (req, res) => {
         }
 
         // Public product, category, review and coupon data
-        if (req.method === "GET" && pathname === "/api/products") return sendJson(res,200,{products:readData(PRODUCTS_FILE)});
+        if (req.method === "GET" && pathname === "/api/products") {
+            const products = readData(PRODUCTS_FILE).map(product => ({
+                ...product,
+                category: canonicalStoreCategory(product.category)
+            }));
+            return sendJson(res, 200, { products });
+        }
         if (req.method === "GET" && pathname === "/api/categories") return sendJson(res,200,{categories:readData(CATEGORIES_FILE)});
         if (req.method === "GET" && /^\/api\/products\/\d+\/reviews$/.test(pathname)) {
             const productId=Number(pathname.split("/")[3]);
@@ -433,8 +456,8 @@ const server = http.createServer(async (req, res) => {
               product.stock=stock;writeData(PRODUCTS_FILE,products);return sendJson(res,200,{message:"Stock updated.",product});
             }
             if(req.method==="PATCH"&&pathname.startsWith("/api/admin/orders/")){const id=pathname.split("/").pop(),body=await readRequestBody(req),orders=readData(ORDERS_FILE),order=orders.find(o=>o.id===id);if(!order)return sendJson(res,404,{message:"Order not found."});const allowed=["Pending","Paid","Processing","Shipped","Delivered","Cancelled"];if(!allowed.includes(body.status))return sendJson(res,400,{message:"Invalid order status."});if(order.status!=="Cancelled"&&body.status==="Cancelled"){const products=readData(PRODUCTS_FILE);order.items.forEach(item=>{const product=products.find(p=>p.id===item.productId);if(product)product.stock+=item.quantity;});writeData(PRODUCTS_FILE,products);}else if(order.status==="Cancelled"&&body.status!=="Cancelled"){const products=readData(PRODUCTS_FILE);for(const item of order.items){const product=products.find(p=>p.id===item.productId);if(!product||product.stock<item.quantity)return sendJson(res,400,{message:"Cannot reactivate this order because an item is out of stock."});}order.items.forEach(item=>{const product=products.find(p=>p.id===item.productId);product.stock-=item.quantity;});writeData(PRODUCTS_FILE,products);}order.status=body.status;order.updatedAt=new Date().toISOString();order.statusHistory=Array.isArray(order.statusHistory)?order.statusHistory:[];order.statusHistory.push({status:body.status,at:order.updatedAt});writeData(ORDERS_FILE,orders);return sendJson(res,200,{message:"Order status updated.",order});}
-            if(req.method==="POST"&&pathname==="/api/admin/products"){const body=await readRequestBody(req),products=readData(PRODUCTS_FILE);const image=String(body.image||"");const validImage=/^https?:\/\//i.test(image)||/^data:image\/(jpeg|png|webp);base64,/i.test(image);const product={id:Date.now(),name:String(body.name||"").trim(),category:String(body.category||"").trim(),price:Number(body.price),stock:Number(body.stock),tag:String(body.tag||"NEW"),image};if(!product.name||!product.category||!(product.price>0)||product.stock<0||!validImage)return sendJson(res,400,{message:"Complete the product details and choose a valid image."});if(image.length>1500000)return sendJson(res,413,{message:"That image is too large. Please choose a smaller image."});products.unshift(product);writeData(PRODUCTS_FILE,products);return sendJson(res,201,{product});}
-            if(req.method==="PATCH"&&pathname.startsWith("/api/admin/products/")){const id=Number(pathname.split("/").pop()),body=await readRequestBody(req),products=readData(PRODUCTS_FILE),product=products.find(p=>p.id===id);if(!product)return sendJson(res,404,{message:"Product not found."});Object.assign(product,{name:String(body.name??product.name),category:String(body.category??product.category),price:Number(body.price??product.price),stock:Number(body.stock??product.stock),tag:String(body.tag??product.tag),image:String(body.image??product.image)});writeData(PRODUCTS_FILE,products);return sendJson(res,200,{product});}
+            if(req.method==="POST"&&pathname==="/api/admin/products"){const body=await readRequestBody(req),products=readData(PRODUCTS_FILE);const image=String(body.image||"");const validImage=/^https?:\/\//i.test(image)||/^data:image\/(jpeg|png|webp);base64,/i.test(image);const product={id:Date.now(),name:String(body.name||"").trim(),category:canonicalStoreCategory(body.category),price:Number(body.price),stock:Number(body.stock),tag:String(body.tag||"NEW"),image};if(!product.name||!product.category||!(product.price>0)||product.stock<0||!validImage)return sendJson(res,400,{message:"Complete the product details and choose a valid image."});if(image.length>1500000)return sendJson(res,413,{message:"That image is too large. Please choose a smaller image."});products.unshift(product);writeData(PRODUCTS_FILE,products);return sendJson(res,201,{product});}
+            if(req.method==="PATCH"&&pathname.startsWith("/api/admin/products/")){const id=Number(pathname.split("/").pop()),body=await readRequestBody(req),products=readData(PRODUCTS_FILE),product=products.find(p=>p.id===id);if(!product)return sendJson(res,404,{message:"Product not found."});Object.assign(product,{name:String(body.name??product.name),category:canonicalStoreCategory(body.category??product.category),price:Number(body.price??product.price),stock:Number(body.stock??product.stock),tag:String(body.tag??product.tag),image:String(body.image??product.image)});writeData(PRODUCTS_FILE,products);return sendJson(res,200,{product});}
             if(req.method==="DELETE"&&pathname.startsWith("/api/admin/products/")){const id=Number(pathname.split("/").pop());writeData(PRODUCTS_FILE,readData(PRODUCTS_FILE).filter(p=>p.id!==id));return sendJson(res,200,{message:"Product deleted."});}
             if(req.method==="POST"&&pathname==="/api/admin/categories"){const body=await readRequestBody(req),name=String(body.name||"").trim(),cats=readData(CATEGORIES_FILE);if(!name)return sendJson(res,400,{message:"Enter a category name."});if(cats.some(c=>c.toLowerCase()===name.toLowerCase()))return sendJson(res,409,{message:"That category already exists."});cats.push(name);writeData(CATEGORIES_FILE,cats);return sendJson(res,201,{categories:cats});}
             if(req.method==="DELETE"&&pathname.startsWith("/api/admin/categories/")){const name=decodeURIComponent(pathname.split("/").pop()),cats=readData(CATEGORIES_FILE).filter(c=>c!==name);writeData(CATEGORIES_FILE,cats);return sendJson(res,200,{categories:cats});}
