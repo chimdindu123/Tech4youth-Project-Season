@@ -3,7 +3,10 @@ let products=[];
 const $=id=>document.getElementById(id);
 const pageName=location.pathname.split("/").pop().toLowerCase();
 const pageCategories={"shop.html":"All","men.html":"Men","women.html":"Women","kids.html":"Kids","electronics.html":"Electronics","home.html":"Home","style-category.html":"Style","lifestyle.html":"Lifestyle"};
-const category=pageCategories[pageName]||document.body.dataset.category||"All";
+const requestedCategory=new URLSearchParams(location.search).get("category");
+const category=(pageName==="shop.html"&&requestedCategory)?requestedCategory:(pageCategories[pageName]||document.body.dataset.category||"All");
+const builtInCategories=["Men","Women","Kids","Electronics","Home","Style","Lifestyle"];
+let storeCategories=[...builtInCategories];
 const search=$("productSearch"),sort=$("sortProducts"),grid=$("productGrid"),cartItems=$("cartItems"),cartEmpty=$("cartEmpty"),cartSummary=$("cartSummary");
 const cart=JSON.parse(localStorage.getItem("kartzukiCart")||"[]"),user=JSON.parse(localStorage.getItem("kartzukiUser")||"null");
 let wishlist=JSON.parse(localStorage.getItem("kartzukiWishlist")||"[]");
@@ -19,6 +22,9 @@ function normalizeCategory(value){
 function canonicalStoreCategory(value){
   const clean=normalizeCategory(value);
   if(!clean)return "";
+  // A saved custom category must take priority over built-in aliases (e.g. Travel -> Lifestyle).
+  const exactCategory=storeCategories.find(name=>normalizeCategory(name)===clean);
+  if(exactCategory)return clean;
   const rules=[
     ["men",/^(men|mens|man|male)(\s|$)|\b(menswear|men clothing|mens clothing|men fashion|mens fashion)\b/],
     ["women",/^(women|womens|woman|female|ladies|lady)(\s|$)|\b(womenswear|women clothing|womens clothing|women fashion|womens fashion)\b/],
@@ -75,7 +81,7 @@ function productCard(p,compact=false){const saved=wishlist.includes(p.id);return
 function renderCustomCategoryLinks(){
   const nav=$("storeNav");
   if(!nav)return;
-  const builtIn=["All","Men","Women","Kids","Electronics","Home","Style","Lifestyle"];
+  const builtIn=["All",...builtInCategories];
   storeCategories.forEach(name=>{
     if(builtIn.some(item=>normalizeCategory(item)===normalizeCategory(name)))return;
     if(Array.from(nav.querySelectorAll("a")).some(link=>normalizeCategory(link.dataset.page||link.textContent)===normalizeCategory(name)))return;

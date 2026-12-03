@@ -1539,3 +1539,59 @@ body.store-page {
     border: 1px solid rgba(220, 110, 95, .4);
 }
 .review-form button:disabled { opacity: .65; cursor: wait; }
+
+
+/* KARTZUKI account sign-out control */
+.account-signout-button {
+    min-height: 34px;
+    padding: 7px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid rgba(240, 166, 110, .48);
+    border-radius: 8px;
+    background: linear-gradient(145deg, #343944, #252832);
+    color: var(--store-accent-light, #FFD2A8);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .25px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 3px 10px rgba(0,0,0,.18);
+    transition: color .18s ease, border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.account-signout-button span[aria-hidden="true"] {
+    color: var(--store-accent, #F0A66E);
+    font-size: 16px;
+    line-height: 1;
+}
+.account-signout-button:hover {
+    color: #20232B;
+    border-color: var(--store-accent-light, #FFD2A8);
+    background: linear-gradient(135deg, #FFD2A8, #F0A66E);
+    box-shadow: 0 5px 14px rgba(240,166,110,.18);
+    transform: translateY(-1px);
+}
+.account-signout-button:hover span[aria-hidden="true"] { color: #20232B; }
+.account-signout-button:focus-visible {
+    outline: 2px solid var(--store-accent-light, #FFD2A8);
+    outline-offset: 3px;
+}
+.account-signout-button:disabled {
+    opacity: .65;
+    cursor: wait;
+    transform: none;
+}
+@media (max-width: 600px) {
+    .account-signout-button {
+        width: 34px;
+        min-width: 34px;
+        min-height: 34px;
+        padding: 0;
+        border-radius: 9px;
+        font-size: 16px;
+    }
+    .account-signout-button .signout-label { display: none; }
+    .account-signout-button span[aria-hidden="true"] { font-size: 17px; }
+}

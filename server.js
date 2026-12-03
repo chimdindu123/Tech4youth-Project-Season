@@ -76,7 +76,7 @@ function canonicalStoreCategory(value) {
     const savedCategory = savedCategories.find(category => {
         const savedClean = String(category ?? "").toLowerCase()
             .replace(/&/g, " and ").replace(/[’'`]/g, "")
-            .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+            .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
         return savedClean === clean;
     });
     if (savedCategory) return String(savedCategory).trim();
