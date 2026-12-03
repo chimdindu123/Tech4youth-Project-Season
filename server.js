@@ -71,6 +71,15 @@ function canonicalStoreCategory(value) {
         .replace(/&/g, " and ").replace(/[’'`]/g, "")
         .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
     if (!clean) return "";
+    // Keep custom categories from the admin list exact before applying aliases.
+    const savedCategories = readData(CATEGORIES_FILE, []);
+    const savedCategory = savedCategories.find(category => {
+        const savedClean = String(category ?? "").toLowerCase()
+            .replace(/&/g, " and ").replace(/[’'`]/g, "")
+            .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+        return savedClean === clean;
+    });
+    if (savedCategory) return String(savedCategory).trim();
     const rules = [
         ["Men", /^(men|mens|man|male)(\s|$)|\b(menswear|men clothing|mens clothing|men fashion|mens fashion)\b/],
         ["Women", /^(women|womens|woman|female|ladies|lady)(\s|$)|\b(womenswear|women clothing|womens clothing|women fashion|womens fashion)\b/],
@@ -386,7 +395,7 @@ const server = http.createServer(async (req, res) => {
             const user=requireUser(req);if(!user)return sendJson(res,401,{message:"Please sign in before leaving a review."});
             const productId=Number(pathname.split("/")[3]),body=await readRequestBody(req),rating=Math.floor(Number(body.rating)),comment=String(body.comment||"").trim();
             const product=readData(PRODUCTS_FILE).find(p=>p.id===productId);if(!product)return sendJson(res,404,{message:"Product not found."});
-            const hasPurchased=readData(ORDERS_FILE).some(o=>String(o.userId)===String(user.id)&&o.status!=="Cancelled"&&(o.items||[]).some(i=>Number(i.productId)===productId));
+            const hasPurchased=readData(ORDERS_FILE).some(o=>o.userId===user.id&&o.status!=="Cancelled"&&(o.items||[]).some(i=>Number(i.productId)===productId));
             if(!hasPurchased)return sendJson(res,403,{message:"You can review a product after purchasing it."});
             if(rating<1||rating>5||comment.length<5||comment.length>600)return sendJson(res,400,{message:"Choose 1–5 stars and write a review of 5–600 characters."});
             const reviews=readData(REVIEWS_FILE);if(reviews.some(r=>r.productId===productId&&r.userId===user.id))return sendJson(res,409,{message:"You have already reviewed this product."});

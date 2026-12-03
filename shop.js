@@ -37,7 +37,31 @@ function categoryMatchesProduct(product,wanted){
   return categoryValues.some(value=>canonicalStoreCategory(value)===canonicalStoreCategory(wanted));
 }
 function saveLocal(){localStorage.setItem("kartzukiWishlist",JSON.stringify(wishlist));localStorage.setItem("kartzukiRecentlyViewed",JSON.stringify(recentlyViewed))}
-if(user&&(user.username||user.name)){$("accountGreeting").textContent="Hi, "+(user.username||user.name).split(" ")[0];$("storeAccountLink").href="orders.html";}
+if(user&&(user.username||user.name)){
+  $("accountGreeting").textContent="Hi, "+(user.username||user.name).split(" ")[0];
+  $("storeAccountLink").href="orders.html";
+  const signOutButton=document.createElement("button");
+  signOutButton.type="button";
+  signOutButton.className="account-signout-button";
+  signOutButton.innerHTML='<span aria-hidden="true">↪</span><span class="signout-label">Sign out</span>';
+  signOutButton.setAttribute("aria-label","Sign out of your KARTZUKI account");
+  signOutButton.title="Sign out";
+  $("storeAccountLink").after(signOutButton);
+  signOutButton.addEventListener("click",async()=>{
+    signOutButton.disabled=true;
+    signOutButton.classList.add("signing-out");
+    try{
+      const response=await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"});
+      if(!response.ok)throw new Error("Sign out failed. Please try again.");
+      localStorage.removeItem("kartzukiUser");
+      location.href="signin.html";
+    }catch(error){
+      signOutButton.disabled=false;
+      signOutButton.classList.remove("signing-out");
+      toast(error.message||"Could not sign out. Please try again.");
+    }
+  });
+}
 document.querySelectorAll(".category-strip a").forEach(a=>{if(a.dataset.page===category)a.classList.add("active")});$("catalogueTitle").textContent=category==="All"?"Just for you":category+" finds";$("storeYear").textContent=new Date().getFullYear();
 // Add customer feature controls without changing the existing category page layouts.
 const toolbar=document.createElement("div");toolbar.className="customer-tools";toolbar.innerHTML='<button type="button" id="wishlistToggle" class="feature-chip">♡ Wishlist <span id="wishlistCount">0</span></button><button type="button" id="showAllProducts" class="feature-chip active">All products</button>';
@@ -48,6 +72,22 @@ if(!$("productsSection")){const section=$("productGrid").closest(".products-sect
 // Product quick view and review dialog.
 const modal=document.createElement("div");modal.className="product-modal-backdrop";modal.id="productModal";modal.innerHTML='<section class="product-modal" role="dialog" aria-modal="true" aria-label="Product details"><button class="modal-close" id="productModalClose" type="button" aria-label="Close">×</button><div id="productModalContent"></div></section>';document.body.appendChild(modal);
 function productCard(p,compact=false){const saved=wishlist.includes(p.id);return `<article class="product-card ${compact?'compact-card':''}"><div class="product-image-wrap"><img class="product-image" src="${escapeHTML(p.image||"")}" alt="${escapeHTML(p.name)}" loading="lazy"><span class="product-tag">${escapeHTML(p.tag||"NEW")}</span><button class="wishlist-button ${saved?'saved':''}" type="button" data-wishlist="${p.id}" aria-label="${saved?'Remove from':'Add to'} wishlist">${saved?'♥':'♡'}</button><button class="quick-add" type="button" data-add="${p.id}" aria-label="Add ${escapeHTML(p.name)} to cart">+</button></div><div class="product-info"><span class="product-category">${escapeHTML(p.category||"General")}</span><h3>${escapeHTML(p.name||"Unnamed product")}</h3><div class="product-rating" data-open-product="${p.id}"><small>Read reviews & rate this product →</small></div><div class="product-bottom"><strong class="product-price">${money(p.price)}</strong><button class="add-cart-button" type="button" data-add="${p.id}">Add to cart</button></div><button class="quick-view-button" type="button" data-open-product="${p.id}">View details & reviews →</button></div></article>`}
+function renderCustomCategoryLinks(){
+  const nav=$("storeNav");
+  if(!nav)return;
+  const builtIn=["All","Men","Women","Kids","Electronics","Home","Style","Lifestyle"];
+  storeCategories.forEach(name=>{
+    if(builtIn.some(item=>normalizeCategory(item)===normalizeCategory(name)))return;
+    if(Array.from(nav.querySelectorAll("a")).some(link=>normalizeCategory(link.dataset.page||link.textContent)===normalizeCategory(name)))return;
+    const link=document.createElement("a");
+    link.className="custom-category-link";
+    link.dataset.page=name;
+    link.href="shop.html?category="+encodeURIComponent(name);
+    link.textContent=name;
+    nav.appendChild(link);
+  });
+  nav.querySelectorAll("a").forEach(link=>link.classList.toggle("active",normalizeCategory(link.dataset.page||"")===normalizeCategory(category)));
+}
 function render(){const term=search.value.trim().toLowerCase().replace(/[\s-]+/g,"");const wanted=canonicalStoreCategory(category);let items=products.filter(p=>{const inCategory=wanted==="all"||categoryMatchesProduct(p,wanted);const text=(String(p.name||p.title||"")+" "+normalizeCategory(p.category)+" "+[p.brand,p.tag,p.description].join(" ")).toLowerCase().replace(/[\s-]+/g,"");return inCategory&&(!term||text.includes(term))});if($("wishlistToggle").classList.contains("active"))items=items.filter(p=>wishlist.includes(p.id));if(sort.value==="low-high")items.sort((a,b)=>a.price-b.price);else if(sort.value==="high-low")items.sort((a,b)=>b.price-a.price);else if(sort.value==="name")items.sort((a,b)=>String(a.name).localeCompare(String(b.name)));grid.innerHTML=items.map(p=>productCard(p)).join("");$("emptyProducts").hidden=items.length>0;$("wishlistCount").textContent=wishlist.length;}
 function renderDiscovery(){const recent=recentlyViewed.map(id=>products.find(p=>p.id===id)).filter(Boolean).slice(0,4);$("recentGrid").innerHTML=recent.map(p=>productCard(p,true)).join("");$("recentSection").hidden=!recent.length;let preferred=recent[0]?.category;let rec=products.filter(p=>!recentlyViewed.includes(p.id)&&(!preferred||p.category===preferred)).slice(0,4);if(rec.length<2)rec=products.filter(p=>!recentlyViewed.includes(p.id)).slice(0,4);$("recommendGrid").innerHTML=rec.map(p=>productCard(p,true)).join("");$("recommendSection").hidden=!rec.length;}
 search.addEventListener("input",render);sort.addEventListener("change",render);$("wishlistToggle").addEventListener("click",()=>{$("wishlistToggle").classList.toggle("active");$("showAllProducts").classList.toggle("active",!$("wishlistToggle").classList.contains("active"));render()});$("showAllProducts").addEventListener("click",()=>{$("wishlistToggle").classList.remove("active");$("showAllProducts").classList.add("active");render()});
@@ -151,5 +191,16 @@ function closeCheckout(){$("checkoutBackdrop").classList.remove("open");$("check
 $("checkoutButton").addEventListener("click",()=>{if(!cart.length){toast("Your cart is empty.");return}if(!user){toast("Please sign in before checkout.");setTimeout(()=>location.href="signin.html",700);return}openCheckout()});$("checkoutClose").addEventListener("click",closeCheckout);$("checkoutBackdrop").addEventListener("click",e=>{if(e.target.id==="checkoutBackdrop")closeCheckout()});
 $("checkoutForm").addEventListener("submit",async e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(e.target));const button=$("placeOrderButton");button.disabled=true;button.textContent="Placing order...";try{const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({...fields,couponCode:appliedCoupon?.code||"",items:cart})});const result=await response.json();if(!response.ok)throw new Error(result.message||"Unable to place order.");cart.splice(0,cart.length);appliedCoupon=null;update();closeCheckout();closeCart();toast("Order "+result.order.id+" placed!");setTimeout(()=>location.href="orders.html",900)}catch(error){toast(error.message)}finally{button.disabled=false;button.textContent="Place order →"}});
 $("storeMenuToggle").addEventListener("click",()=>{const open=$("storeNav").classList.toggle("open");$("storeMenuToggle").setAttribute("aria-expanded",String(open))});
-fetch("/api/products").then(r=>r.json()).then(data=>{products=Array.isArray(data.products)?data.products:[];render();update();renderDiscovery()}).catch(()=>{products=[];render();update();renderDiscovery()});
+Promise.all([
+  fetch("/api/categories").then(r=>r.json()).catch(()=>({categories:[]})),
+  fetch("/api/products").then(r=>r.json())
+]).then(([categoryData,productData])=>{
+  const saved=Array.isArray(categoryData.categories)?categoryData.categories:[];
+  storeCategories=saved.length?saved:storeCategories;
+  products=Array.isArray(productData.products)?productData.products:[];
+  renderCustomCategoryLinks();
+  render();update();renderDiscovery();
+}).catch(()=>{
+  products=[];renderCustomCategoryLinks();render();update();renderDiscovery();
+});
 });
